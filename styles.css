@@ -1145,3 +1145,23 @@ html[data-theme="dark"] .appr-item { background: var(--surface); border-color: #
 .appr-proj i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
 .appr-tx > span { display: block; }
 html[data-theme="dark"] .appr-kind { background: #4a3510; color: #ffcf7a; }
+/* cor do texto nas anotações */
+.editor span[data-c="vermelho"] { color: #dc2626; } .editor span[data-c="laranja"] { color: #ea580c; }
+.editor span[data-c="amarelo"] { color: #b58105; } .editor span[data-c="verde"] { color: #16a34a; }
+.editor span[data-c="azul"] { color: #1d4ed8; } .editor span[data-c="roxo"] { color: #7c3aed; }
+.editor span[data-c="cinza"] { color: #6b7280; }
+html[data-theme="dark"] .editor span[data-c="vermelho"] { color: #f87171; } html[data-theme="dark"] .editor span[data-c="laranja"] { color: #fb923c; }
+html[data-theme="dark"] .editor span[data-c="amarelo"] { color: #facc15; } html[data-theme="dark"] .editor span[data-c="verde"] { color: #4ade80; }
+html[data-theme="dark"] .editor span[data-c="azul"] { color: #7aa2ff; } html[data-theme="dark"] .editor span[data-c="roxo"] { color: #b794f6; }
+html[data-theme="dark"] .editor span[data-c="cinza"] { color: #9ca3af; }
+.etoolbar .tb-color { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
+.tb-color .tc-a { font-weight: 700; font-size: 14px; line-height: 1; }
+.tb-color .tc-bar { width: 16px; height: 4px; border-radius: 2px; }
+.tc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.tc-sw { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid transparent; border-radius: 6px; background: none; font: inherit; font-size: 13px; color: var(--c, var(--text)); font-weight: 600; cursor: pointer; text-align: left; }
+.tc-sw:hover { background: var(--bg-2, #f1f3f7); border-color: var(--border); }
+.tc-sw i { width: 16px; height: 16px; border-radius: 4px; background: var(--c); flex: none; }
+.tc-none { width: 100%; margin-top: 6px; border-top: 1px solid var(--border); border-radius: 0 0 6px 6px; color: var(--text-2); }
+.tc-none i { background: none; border: 2px solid var(--text-2); position: relative; }
+.tc-none i::after { content: ''; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; background: #dc2626; transform: translateX(-50%) rotate(45deg); }
+html[data-theme="dark"] .tc-sw:not(.tc-none) span { filter: brightness(1.5); }

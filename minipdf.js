@@ -102,7 +102,8 @@ export function buildNotePdf({ company = '', author = '', date = '', title = '',
         if (tag === 'B' || tag === 'STRONG') s2.b = true;
         if (tag === 'I' || tag === 'EM') s2.i = true;
         if (tag === 'CODE') s2.m = true;
-        runsOf(n, s2, tag === 'A' ? '#1d4ed8' : color, out);
+        const TC = { vermelho: '#dc2626', laranja: '#ea580c', amarelo: '#b58105', verde: '#16a34a', azul: '#1d4ed8', roxo: '#7c3aed', cinza: '#6b7280' };
+        runsOf(n, s2, tag === 'A' ? '#1d4ed8' : (tag === 'SPAN' && TC[n.dataset?.c || n.getAttribute?.('data-c')]) || color, out);
       }
     }
     return out;

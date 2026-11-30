@@ -3525,6 +3525,16 @@ const DOC_LOGOS = {
 };
 // Mesma área visual para todas as logos (uma logo larga fica mais baixa), em px
 const logoHeight = (ar, area) => Math.sqrt(area / ar);
+// Cores de texto das anotações (gravadas como <span data-c="..."> para funcionar no modo noturno e no PDF)
+const TEXT_COLORS = {
+  vermelho: { label: 'Vermelho', hex: '#dc2626' },
+  laranja: { label: 'Laranja', hex: '#ea580c' },
+  amarelo: { label: 'Amarelo', hex: '#b58105' },
+  verde: { label: 'Verde', hex: '#16a34a' },
+  azul: { label: 'Azul', hex: '#1d4ed8' },
+  roxo: { label: 'Roxo', hex: '#7c3aed' },
+  cinza: { label: 'Cinza', hex: '#6b7280' },
+};
 const PHOTO_PATH_RE = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\/[\w-]+\.jpg$/;
 function sanitize(html) {
   const doc = new DOMParser().parseFromString(`<div>${html || ''}</div>`, 'text/html');
@@ -3544,6 +3554,7 @@ function sanitize(html) {
           const keep = (child.tagName === 'A' && a.name === 'href' && /^(https?:|mailto:)/i.test(a.value))
             || (child.tagName === 'UL' && a.name === 'class' && a.value === 'checklist')
             || (child.tagName === 'LI' && a.name === 'data-checked')
+            || (child.tagName === 'SPAN' && a.name === 'data-c' && Object.hasOwn(TEXT_COLORS, a.value))
             || (child.tagName === 'DIV' && a.name === 'class' && ['photo-grid', 'ph-frame', 'doc-logos'].includes(a.value))
             || (child.tagName === 'DIV' && ['data-left', 'data-right'].includes(a.name) && Object.hasOwn(DOC_LOGOS, a.value))
             || (child.tagName === 'DIV' && a.name === 'data-cols' && /^[123]$/.test(a.value))
@@ -3784,6 +3795,7 @@ function mountEditor(note, renderList) {
         <button data-cmd="italic" title="Itálico (Ctrl+I)"><i>I</i></button>
         <button data-cmd="underline" title="Sublinhado (Ctrl+U)"><u>U</u></button>
         <button data-cmd="strikeThrough" title="Riscado"><s>S</s></button>
+        <button data-cmd="color" title="Cor do texto" class="tb-color" data-pop-anchor><span class="tc-a">A</span><span class="tc-bar" id="tc-bar"></span></button>
         <span class="sep"></span>
         <button data-cmd="ul" title="Lista">${ic('ul')}</button>
         <button data-cmd="ol" title="Lista numerada">${ic('ol')}</button>
@@ -4015,9 +4027,65 @@ function mountEditor(note, renderList) {
     updateEmpty();
     touch();
   };
+  // --- cor do texto ---
+  let lastColor = 'vermelho';
+  const normalizeColors = () => {
+    // o navegador cria <font color>; troca por <span data-c> com as cores da paleta
+    // "cor normal": tira o trecho de dentro de qualquer span colorido (dividindo o span em antes/depois)
+    for (const f of [...ed.querySelectorAll('font[color="#010203"]')]) {
+      let sp;
+      while ((sp = f.parentElement?.closest('span[data-c]')) && ed.contains(sp)) {
+        const r1 = document.createRange(); r1.setStart(sp, 0); r1.setEndBefore(f);
+        const before = r1.extractContents();
+        const r2 = document.createRange(); r2.setStartAfter(f); r2.setEnd(sp, sp.childNodes.length);
+        const after = r2.extractContents();
+        const mk = (frag) => { const x = sp.cloneNode(false); x.append(frag); return x; };
+        sp.before(mk(before)); sp.after(mk(after)); sp.replaceWith(f);
+      }
+    }
+    for (const f of [...ed.querySelectorAll('font')]) {
+      const hex = (f.getAttribute('color') || '').toLowerCase();
+      const key = Object.keys(TEXT_COLORS).find((k) => TEXT_COLORS[k].hex === hex);
+      if (key) { const sp = document.createElement('span'); sp.dataset.c = key; sp.append(...f.childNodes); f.replaceWith(sp); }
+      else f.replaceWith(...f.childNodes);
+    }
+    // junta trechos vizinhos da mesma cor e tira spans vazios
+    for (const sp of [...ed.querySelectorAll('span[data-c]')]) {
+      if (!sp.textContent && !sp.querySelector('br')) { sp.remove(); continue; }
+      sp.querySelectorAll('span[data-c]').forEach((inner) => { if (inner.dataset.c === sp.dataset.c) inner.replaceWith(...inner.childNodes); });
+    }
+  };
+  const applyColor = (key, range) => {
+    ed.focus();
+    if (range) { const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range); }
+    const sel = getSelection();
+    if (!sel.rangeCount || sel.isCollapsed) { toast('Selecione o texto que quer colorir'); return; }
+    // marca a seleção com uma cor temporária e depois converte
+    document.execCommand('styleWithCSS', false, false);
+    document.execCommand('foreColor', false, key ? TEXT_COLORS[key].hex : '#010203');
+    normalizeColors();
+    if (key) { lastColor = key; const bar = $('#tc-bar'); if (bar) bar.style.background = TEXT_COLORS[key].hex; }
+    updateEmpty();
+    touch();
+  };
+  const openColorPicker = (btn) => {
+    const sel = getSelection();
+    const range = sel.rangeCount && ed.contains(sel.anchorNode) ? sel.getRangeAt(0).cloneRange() : null;
+    if (!range || range.collapsed) { toast('Selecione o texto que quer colorir'); return; }
+    openPopover(btn, `<div class="tc-pop"><div class="small muted" style="margin-bottom:8px">Cor do texto</div>
+      <div class="tc-grid">${Object.entries(TEXT_COLORS).map(([k, c]) => `<button type="button" class="tc-sw" data-c="${k}" title="${c.label}" style="--c:${c.hex}"><i></i><span>${c.label}</span></button>`).join('')}</div>
+      <button type="button" class="tc-sw tc-none" data-c="" title="Voltar à cor normal"><i></i><span>Cor normal</span></button></div>`,
+    (root) => {
+      $$('.tc-sw', root).forEach((b) => {
+        b.addEventListener('mousedown', (e) => e.preventDefault());
+        b.onclick = () => { closePopover(); applyColor(b.dataset.c || null, range); };
+      });
+    }, { width: 250 });
+  };
+  $('#tc-bar').style.background = TEXT_COLORS[lastColor].hex;
   $$('#etb [data-cmd]').forEach((b) => {
     b.addEventListener('mousedown', (e) => e.preventDefault());
-    b.addEventListener('click', () => run(b.dataset.cmd));
+    b.addEventListener('click', () => (b.dataset.cmd === 'color' ? openColorPicker(b) : run(b.dataset.cmd)));
   });
 
   // --- atalhos estilo Notion/Markdown ---
